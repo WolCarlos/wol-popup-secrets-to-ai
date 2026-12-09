@@ -1,0 +1,10 @@
+/target/
+/.popup-secrets-to-ai/
+/.env
+/.env.*
+/AGENTS.md
+/progetto.md
+*.key
+*.pem
+*.crt
+*_token.txt
