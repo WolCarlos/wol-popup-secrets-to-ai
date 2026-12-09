@@ -13,7 +13,7 @@ use zeroize::Zeroize;
 
 use crate::model::{validate_name, validate_secret_value};
 
-pub const STORAGE_DIRECTORY: &str = ".popup-secrets-to-ai";
+pub const STORAGE_DIRECTORY: &str = ".wol-popup-secrets-to-ai";
 const SECRETS_FILE: &str = "secrets.json";
 const LOCK_FILE: &str = ".lock";
 
@@ -75,7 +75,7 @@ impl SecretStore {
         }
 
         let root_ignore = self.project_root.join(".gitignore");
-        let marker = "/.popup-secrets-to-ai/";
+        let marker = "/.wol-popup-secrets-to-ai/";
         let existing = match fs::read_to_string(&root_ignore) {
             Ok(content) => content,
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => String::new(),
@@ -256,7 +256,7 @@ mod tests {
         assert!(
             fs::read_to_string(temporary.path().join(".gitignore"))
                 .unwrap()
-                .contains("/.popup-secrets-to-ai/")
+                .contains("/.wol-popup-secrets-to-ai/")
         );
     }
 

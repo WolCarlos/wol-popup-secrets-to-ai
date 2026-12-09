@@ -379,7 +379,7 @@ fn render_form(state: &PopupState, existing: &[String], error: Option<&str>) -> 
         state.language,
         text.page_title,
         &format!(
-            "<main><p class=\"eyebrow\">{}</p><h1>popup-secrets-to-ai</h1><p>{}</p><section><strong>{}</strong><p>{}</p></section>{error}<form method=\"post\" autocomplete=\"off\">{fields}<div class=\"actions\"><button type=\"submit\" name=\"action\" value=\"save\">{}</button><button class=\"secondary\" type=\"submit\" name=\"action\" value=\"cancel\" formnovalidate>{}</button></div></form><p class=\"privacy\">{} <code>.popup-secrets-to-ai/</code>{}</p></main>",
+            "<main><p class=\"eyebrow\">{}</p><h1>wol-popup-secrets-to-ai</h1><p>{}</p><section><strong>{}</strong><p>{}</p></section>{error}<form method=\"post\" autocomplete=\"off\">{fields}<div class=\"actions\"><button type=\"submit\" name=\"action\" value=\"save\">{}</button><button class=\"secondary\" type=\"submit\" name=\"action\" value=\"cancel\" formnovalidate>{}</button></div></form><p class=\"privacy\">{} <code>.wol-popup-secrets-to-ai/</code>{}</p></main>",
             text.eyebrow,
             text.asked,
             text.why,

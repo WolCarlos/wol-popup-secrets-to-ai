@@ -1,11 +1,11 @@
 ---
-name: popup-secrets-to-ai
-description: Request API keys, tokens, passwords or other project credentials from the user through the popup-secrets-to-ai CLI without exposing values in chat or agent context. Use when a coding task needs secrets, when stored secret names must be listed, or when a trusted command must run with credentials injected into its environment.
+name: wol-popup-secrets-to-ai
+description: Request API keys, tokens, passwords or other project credentials from the user through the wol-popup-secrets-to-ai CLI without exposing values in chat or agent context. Use when a coding task needs secrets, when stored secret names must be listed, or when a trusted command must run with credentials injected into its environment.
 ---
 
 # Request and use project secrets
 
-Use the `popup-secrets-to-ai` executable as the only interface to secret values. Never ask the user to paste credentials into chat and never read `.popup-secrets-to-ai/`.
+Use the `wol-popup-secrets-to-ai` executable as the only interface to secret values. Never ask the user to paste credentials into chat and never read `.wol-popup-secrets-to-ai/`.
 
 ## Request secrets
 
@@ -14,7 +14,7 @@ Use the `popup-secrets-to-ai` executable as the only interface to secret values.
 3. Run one blocking request for all required names:
 
 ```sh
-popup-secrets-to-ai --language it request \
+wol-popup-secrets-to-ai --language it request \
   --project /absolute/project/root \
   --name API_TOKEN \
   --name OTHER_SECRET \
@@ -30,7 +30,7 @@ If the executable is unavailable, ask the user to install it from this repositor
 Inject only the required names into a trusted executable:
 
 ```sh
-popup-secrets-to-ai run \
+wol-popup-secrets-to-ai run \
   --project /absolute/project/root \
   --name API_TOKEN \
   -- program arg1 arg2

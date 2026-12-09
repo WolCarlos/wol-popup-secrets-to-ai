@@ -2,13 +2,13 @@ use std::{path::PathBuf, process::ExitCode};
 
 use anyhow::{Context, Result, bail};
 use clap::{Parser, Subcommand};
-use popup_secrets_to_ai::{
+use wol_popup_secrets_to_ai::{
     SecretField, SecretService, SecretStore, mcp::PopupSecretsServer, model::Language,
 };
 
 #[derive(Parser)]
 #[command(
-    name = "popup-secrets-to-ai",
+    name = "wol-popup-secrets-to-ai",
     version,
     about = "Collect secrets outside the AI context and inject them into commands"
 )]
@@ -114,7 +114,7 @@ async fn execute(cli: Cli) -> Result<ExitCode> {
                 .wait(&request.request_id, Some(timeout_seconds))
                 .await?;
             print_json(&result)?;
-            if result.status != popup_secrets_to_ai::RequestStatus::Ready {
+            if result.status != wol_popup_secrets_to_ai::RequestStatus::Ready {
                 return Ok(ExitCode::FAILURE);
             }
         }

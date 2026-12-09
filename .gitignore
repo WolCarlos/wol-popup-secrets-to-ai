@@ -1,5 +1,5 @@
 /target/
-/.popup-secrets-to-ai/
+/.wol-popup-secrets-to-ai/
 /.env
 /.env.*
 /AGENTS.md

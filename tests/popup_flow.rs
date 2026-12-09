@@ -1,8 +1,8 @@
 use std::collections::BTreeMap;
 
-use popup_secrets_to_ai::{RequestStatus, SecretField, SecretService, model::Language};
 use reqwest::header::{ORIGIN, REFERRER_POLICY};
 use url::Url;
+use wol_popup_secrets_to_ai::{RequestStatus, SecretField, SecretService, model::Language};
 
 #[tokio::test]
 async fn submits_multiple_secrets_without_returning_values() {

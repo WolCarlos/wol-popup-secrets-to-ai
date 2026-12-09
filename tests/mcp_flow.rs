@@ -14,7 +14,7 @@ const FAKE_SECRET: &str = "fake-secret-that-must-not-enter-mcp";
 #[tokio::test]
 async fn full_stdio_mcp_flow_never_returns_the_secret() {
     let temporary = tempfile::tempdir().unwrap();
-    let mut command = Command::new(env!("CARGO_BIN_EXE_popup-secrets-to-ai"));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_wol-popup-secrets-to-ai"));
     command
         .arg("mcp")
         .arg("--project")
