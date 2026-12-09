@@ -13,7 +13,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 
 use crate::{
-    model::{RequestSnapshot, SecretField},
+    model::{Language, RequestSnapshot, SecretField},
     service::{CommandResult, SecretService},
 };
 
@@ -29,6 +29,8 @@ struct RequestSecretsInput {
     timeout_seconds: Option<u64>,
     /// Open the system browser automatically. The loopback URL is returned either way.
     open_browser: Option<bool>,
+    /// Popup language: en, it or es. Overrides the server default for this request.
+    language: Option<Language>,
 }
 
 #[derive(Debug, Deserialize, JsonSchema)]
@@ -111,10 +113,11 @@ impl PopupSecretsServer {
         let wait = input.wait.unwrap_or(true);
         let request = self
             .service
-            .request(
+            .request_localized(
                 input.fields,
                 input.reason,
                 input.open_browser.unwrap_or(true),
+                input.language,
             )
             .await
             .map_err(invalid_params)?;

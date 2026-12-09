@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use popup_secrets_to_ai::{RequestStatus, SecretField, SecretService};
+use popup_secrets_to_ai::{RequestStatus, SecretField, SecretService, model::Language};
 use reqwest::header::{ORIGIN, REFERRER_POLICY};
 use url::Url;
 
@@ -9,18 +9,18 @@ async fn submits_multiple_secrets_without_returning_values() {
     let temporary = tempfile::tempdir().unwrap();
     let service = SecretService::new(temporary.path()).unwrap();
     let request = service
-        .request(
+        .request_localized(
             vec![
-                SecretField::new("FIRST_TOKEN", Some("First test credential".into())),
+                SecretField::new("FIRST_TOKEN", Some("Prima credenziale di prova".into())),
                 SecretField::new("SECOND_TOKEN", None),
             ],
-            "Exercise the local form".into(),
+            "Verifica del modulo locale".into(),
             false,
+            Some(Language::It),
         )
         .await
         .unwrap();
     let url = request.url.unwrap();
-    let origin = origin_of(&url);
     let client = reqwest::Client::new();
 
     let page = client.get(&url).send().await.unwrap();
@@ -28,11 +28,14 @@ async fn submits_multiple_secrets_without_returning_values() {
     assert_eq!(page.headers()[REFERRER_POLICY], "no-referrer");
     let body = page.text().await.unwrap();
     assert!(body.contains("FIRST_TOKEN"));
-    assert!(body.contains("Exercise the local form"));
+    assert!(body.contains("Verifica del modulo locale"));
+    assert!(body.contains("Salva secret"));
+    assert!(body.contains("<html lang=\"it\">"));
 
     let response = client
         .post(&url)
-        .header(ORIGIN, origin)
+        .header(ORIGIN, "null")
+        .header("sec-fetch-site", "same-origin")
         .form(&[
             ("action", "save"),
             ("FIRST_TOKEN", "fake-first-value"),
@@ -42,7 +45,9 @@ async fn submits_multiple_secrets_without_returning_values() {
         .await
         .unwrap();
     assert_eq!(response.status(), reqwest::StatusCode::OK);
-    assert!(!response.text().await.unwrap().contains("fake-first-value"));
+    let success_body = response.text().await.unwrap();
+    assert!(success_body.contains("Secret salvati"));
+    assert!(!success_body.contains("fake-first-value"));
 
     let result = service.wait(&request.request_id, Some(5)).await.unwrap();
     assert_eq!(result.status, RequestStatus::Ready);
@@ -124,6 +129,18 @@ async fn rejects_cross_origin_posts_and_bad_tokens() {
         .await
         .unwrap();
     assert_eq!(rejected.status(), reqwest::StatusCode::FORBIDDEN);
+    let cross_site_opaque_origin = client
+        .post(&url)
+        .header(ORIGIN, "null")
+        .header("sec-fetch-site", "cross-site")
+        .form(&[("action", "save"), ("TOKEN", "fake")])
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(
+        cross_site_opaque_origin.status(),
+        reqwest::StatusCode::FORBIDDEN
+    );
     assert_eq!(
         service
             .wait(&request.request_id, Some(1))
@@ -156,6 +173,46 @@ async fn rejects_cross_origin_posts_and_bad_tokens() {
         RequestStatus::Cancelled
     );
     assert!(service.store().names().unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn renders_english_and_spanish() {
+    let temporary = tempfile::tempdir().unwrap();
+    let service = SecretService::new(temporary.path()).unwrap();
+    let client = reqwest::Client::new();
+    for (language, code, button) in [
+        (Language::En, "en", "Save secrets"),
+        (Language::Es, "es", "Guardar secretos"),
+    ] {
+        let request = service
+            .request_localized(
+                vec![SecretField::new("TOKEN", None)],
+                "Language test".into(),
+                false,
+                Some(language),
+            )
+            .await
+            .unwrap();
+        let url = request.url.unwrap();
+        let body = client.get(&url).send().await.unwrap().text().await.unwrap();
+        assert!(body.contains(button));
+        assert!(body.contains(&format!("<html lang=\"{code}\">")));
+        client
+            .post(&url)
+            .header(ORIGIN, "null")
+            .form(&[("action", "cancel")])
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(
+            service
+                .wait(&request.request_id, Some(5))
+                .await
+                .unwrap()
+                .status,
+            RequestStatus::Cancelled
+        );
+    }
 }
 
 fn origin_of(url: &str) -> String {

@@ -79,7 +79,8 @@ async fn full_stdio_mcp_flow_never_returns_the_secret() {
                     "fields": [{"name": "TEST_TOKEN", "description": "Integration test"}],
                     "reason": "Verify the MCP boundary",
                     "wait": false,
-                    "open_browser": false
+                    "open_browser": false,
+                    "language": "it"
                 }
             }
         }),
@@ -92,6 +93,8 @@ async fn full_stdio_mcp_flow_never_returns_the_secret() {
     assert!(!url.contains(FAKE_SECRET));
 
     let parsed = Url::parse(url).unwrap();
+    let popup = reqwest::get(url).await.unwrap().text().await.unwrap();
+    assert!(popup.contains("Salva secret"));
     reqwest::Client::new()
         .post(url)
         .header(ORIGIN, parsed.origin().ascii_serialization())

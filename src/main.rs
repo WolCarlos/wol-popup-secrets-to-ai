@@ -2,7 +2,9 @@ use std::{path::PathBuf, process::ExitCode};
 
 use anyhow::{Context, Result, bail};
 use clap::{Parser, Subcommand};
-use popup_secrets_to_ai::{SecretField, SecretService, SecretStore, mcp::PopupSecretsServer};
+use popup_secrets_to_ai::{
+    SecretField, SecretService, SecretStore, mcp::PopupSecretsServer, model::Language,
+};
 
 #[derive(Parser)]
 #[command(
@@ -11,6 +13,9 @@ use popup_secrets_to_ai::{SecretField, SecretService, SecretStore, mcp::PopupSec
     about = "Collect secrets outside the AI context and inject them into commands"
 )]
 struct Cli {
+    /// Language used by the secret popup: en, it or es.
+    #[arg(long, global = true, value_enum, default_value_t = Language::En)]
+    language: Language,
     #[command(subcommand)]
     command: Command,
 }
@@ -77,9 +82,10 @@ async fn main() -> ExitCode {
 }
 
 async fn execute(cli: Cli) -> Result<ExitCode> {
+    let language = cli.language;
     match cli.command {
         Command::Mcp { project } => {
-            let service = SecretService::new(project)?;
+            let service = SecretService::new(project)?.with_language(language);
             PopupSecretsServer::new(service).serve_stdio().await?;
         }
         Command::Init { project } => {
@@ -98,7 +104,7 @@ async fn execute(cli: Cli) -> Result<ExitCode> {
             timeout_seconds,
             no_open,
         } => {
-            let service = SecretService::new(project)?;
+            let service = SecretService::new(project)?.with_language(language);
             let fields = names
                 .into_iter()
                 .map(|name| SecretField::new(name, None))

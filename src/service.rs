@@ -16,7 +16,7 @@ use tokio::{
 
 use crate::{
     model::{
-        RequestSnapshot, RequestStatus, SecretField, timeout_duration, validate_fields,
+        Language, RequestSnapshot, RequestStatus, SecretField, timeout_duration, validate_fields,
         validate_name, validate_reason,
     },
     popup,
@@ -34,6 +34,7 @@ struct RequestEntry {
 pub struct SecretService {
     store: SecretStore,
     requests: Arc<Mutex<HashMap<String, RequestEntry>>>,
+    language: Language,
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize, JsonSchema)]
@@ -51,7 +52,13 @@ impl SecretService {
         Ok(Self {
             store,
             requests: Arc::new(Mutex::new(HashMap::new())),
+            language: Language::default(),
         })
+    }
+
+    pub fn with_language(mut self, language: Language) -> Self {
+        self.language = language;
+        self
     }
 
     pub fn store(&self) -> &SecretStore {
@@ -64,10 +71,27 @@ impl SecretService {
         reason: String,
         open_browser: bool,
     ) -> Result<RequestSnapshot> {
+        self.request_localized(fields, reason, open_browser, None)
+            .await
+    }
+
+    pub async fn request_localized(
+        &self,
+        fields: Vec<SecretField>,
+        reason: String,
+        open_browser: bool,
+        language: Option<Language>,
+    ) -> Result<RequestSnapshot> {
         validate_fields(&fields)?;
         validate_reason(&reason)?;
         let names: Vec<String> = fields.iter().map(|field| field.name.clone()).collect();
-        let popup = popup::spawn(self.store.clone(), fields, reason).await?;
+        let popup = popup::spawn(
+            self.store.clone(),
+            fields,
+            reason,
+            language.unwrap_or(self.language),
+        )
+        .await?;
         let request_id = popup.id.clone();
         let snapshot = RequestSnapshot {
             request_id: request_id.clone(),

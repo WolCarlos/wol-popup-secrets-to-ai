@@ -2,9 +2,11 @@
 
 A local Rust MCP server and CLI that lets a coding agent **request project secrets without receiving their values**. The user enters credentials in a loopback browser popup; the agent receives only request metadata and can inject the stored values into trusted child processes as environment variables.
 
-## Why MCP instead of only a skill?
+## CLI, skill, or MCP?
 
-A skill is a set of instructions, not a secret boundary. This project is an MCP server because it exposes a standard tool interface to compatible coding harnesses. The CLI also works from any agent that can execute shell commands.
+The **Rust CLI is the core** and is enough for any harness that can execute shell commands. A thin project-level skill is included at `.agents/skills/popup-secrets-to-ai/SKILL.md` for skill-compatible agents; copy that folder into the harness's skill directory. The skill uses a blocking CLI request and needs no MCP support.
+
+The **optional MCP server** adds standard tool discovery, non-blocking requests, status recovery and completion notifications for MCP-compatible harnesses. MCP is not required and notifications cannot force every client to enqueue a model prompt.
 
 ## Guarantees and limits
 
@@ -45,7 +47,7 @@ Run one server per project. The generic MCP stdio configuration is:
   "mcpServers": {
     "popup-secrets": {
       "command": "popup-secrets-to-ai",
-      "args": ["mcp", "--project", "/absolute/path/to/the/project"]
+      "args": ["--language", "it", "mcp", "--project", "/absolute/path/to/the/project"]
     }
   }
 }
@@ -67,11 +69,14 @@ The agent calls `request_secrets` with `wait: true` (the default). The tool open
   ],
   "reason": "Run the provider integration tests",
   "wait": true,
-  "timeout_seconds": 600
+  "timeout_seconds": 600,
+  "language": "it"
 }
 ```
 
 All requested values are required on first use. For an existing secret, a blank field preserves the current value.
+
+The popup supports English (`en`), Italian (`it`) and Spanish (`es`). Set the server default with the global `--language` option or override it per MCP request with `language`.
 
 ### Asynchronous flow
 
@@ -114,7 +119,7 @@ popup-secrets-to-ai init --project /path/to/project
 Request one or more secrets and wait:
 
 ```sh
-popup-secrets-to-ai request \
+popup-secrets-to-ai --language it request \
   --project /path/to/project \
   --name OPENAI_API_KEY \
   --name ORGANIZATION_ID \

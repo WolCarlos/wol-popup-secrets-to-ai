@@ -11,6 +11,27 @@ const MAX_REASON_CHARS: usize = 1_000;
 const MAX_DESCRIPTION_CHARS: usize = 500;
 const MAX_SECRET_BYTES: usize = 65_536;
 
+#[derive(
+    Clone, Copy, Debug, Default, Deserialize, Serialize, JsonSchema, clap::ValueEnum, PartialEq, Eq,
+)]
+#[serde(rename_all = "lowercase")]
+pub enum Language {
+    #[default]
+    En,
+    It,
+    Es,
+}
+
+impl Language {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::En => "en",
+            Self::It => "it",
+            Self::Es => "es",
+        }
+    }
+}
+
 #[derive(Clone, Debug, Deserialize, Serialize, JsonSchema, PartialEq, Eq)]
 pub struct SecretField {
     /// Environment-variable-style name, for example OPENAI_API_KEY.
