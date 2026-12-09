@@ -5,6 +5,7 @@ edition = "2024"
 rust-version = "1.88"
 description = "Collect project secrets outside the AI context and inject them into child processes"
 license = "MIT"
+repository = "https://github.com/WolCarlos/wol-popup-secrets-to-ai"
 keywords = ["mcp", "secrets", "ai", "developer-tools"]
 categories = ["development-tools", "command-line-utilities"]
 

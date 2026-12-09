@@ -1,10 +1,12 @@
 # wol-popup-secrets-to-ai
 
+**English** | [Italiano](README.it.md)
+
 A local Rust CLI, coding-agent skill and optional MCP server that lets an AI agent **request project secrets without receiving their values**. The user enters credentials in a loopback browser popup; the agent receives only names and request metadata, and can inject the stored values into trusted commands as environment variables.
 
 ## AI-agent quickstart: start here
 
-An AI coding agent given only this repository's URL has everything needed to install and configure the tool. Replace `<REPOSITORY_URL>` with that URL and `<TARGET_PROJECT>` with the absolute path of the user's project. Do not use the tool repository as the target project.
+An AI coding agent given only this repository's URL has everything needed to install and configure the tool. Replace `<TARGET_PROJECT>` with the absolute path of the user's project. Do not use the tool repository as the target project.
 
 ### 1. Install the CLI
 
@@ -13,7 +15,7 @@ Prerequisites: Git and Rust 1.88 or newer. Install Rust from https://rustup.rs/ 
 Clone and install from the repository:
 
 ```sh
-git clone <REPOSITORY_URL> wol-popup-secrets-to-ai
+git clone https://github.com/WolCarlos/wol-popup-secrets-to-ai wol-popup-secrets-to-ai
 cd wol-popup-secrets-to-ai
 cargo install --path . --locked
 ```
@@ -21,7 +23,7 @@ cargo install --path . --locked
 Alternatively, install the executable directly from Git without cloning:
 
 ```sh
-cargo install --git <REPOSITORY_URL> --locked
+cargo install --git https://github.com/WolCarlos/wol-popup-secrets-to-ai --locked
 ```
 
 Verify the installation:
