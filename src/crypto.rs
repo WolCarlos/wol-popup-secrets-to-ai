@@ -79,8 +79,7 @@ pub fn decrypt(project_root: &Path, bytes: &[u8]) -> Result<Option<Vec<u8>>> {
 
 pub fn delete_master_key(project_root: &Path) -> Result<()> {
     ensure_platform_store()?;
-    let entry = keyring::Entry::new(KEYRING_SERVICE, &credential_name(project_root))
-        .context("cannot initialize the operating system keyring")?;
+    let entry = new_entry(&credential_name(project_root))?;
     match entry.delete_credential() {
         Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
         Err(error) => Err(error).context("cannot delete the project master key"),
@@ -127,6 +126,20 @@ fn credential_name(project_root: &Path) -> String {
     format!("project:{}", hex::encode(digest))
 }
 
+fn new_entry(credential: &str) -> Result<keyring_core::Entry> {
+    #[cfg(target_os = "linux")]
+    {
+        keyring_core::Entry::new(KEYRING_SERVICE, credential)
+            .context("cannot initialize the operating system keyring")
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        keyring::Entry::new(KEYRING_SERVICE, credential)
+            .map(|entry| entry.inner)
+            .context("cannot initialize the operating system keyring")
+    }
+}
+
 fn master_key(credential: &str, create_if_missing: bool) -> Result<Zeroizing<Vec<u8>>> {
     ensure_platform_store()?;
     #[cfg(target_os = "linux")]
@@ -142,8 +155,7 @@ fn master_key(credential: &str, create_if_missing: bool) -> Result<Zeroizing<Vec
 }
 
 fn master_key_inner(credential: &str, create_if_missing: bool) -> Result<Zeroizing<Vec<u8>>> {
-    let entry = keyring::Entry::new(KEYRING_SERVICE, credential)
-        .context("cannot initialize the operating system keyring")?;
+    let entry = new_entry(credential)?;
     match entry.get_secret() {
         Ok(key) if key.len() == 32 => Ok(Zeroizing::new(key)),
         Ok(_) => bail!("the project master key has an invalid length"),

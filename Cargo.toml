@@ -1,6 +1,6 @@
 [package]
 name = "wol-popup-secrets-to-ai"
-version = "0.2.1"
+version = "0.2.2"
 edition = "2024"
 rust-version = "1.88"
 description = "Collect project secrets outside the AI context and inject them into child processes"
@@ -14,6 +14,7 @@ aes-gcm = "0.11"
 anyhow = "1"
 base64 = "0.22"
 hex = "0.4"
+keyring-core = "1.1"
 keyring = { version = "4.2", default-features = false, features = ["v1", "windows-native-keyring-store", "apple-native-keyring-store", "linux-keyutils-keyring-store"] }
 sha2 = "0.10"
 axum = { version = "0.8", default-features = false, features = ["form", "http1", "tokio"] }
@@ -31,7 +32,6 @@ uuid = { version = "1", features = ["v4"] }
 zeroize = "1"
 
 [target.'cfg(target_os = "linux")'.dependencies]
-keyring-core = "1.1"
 linux-keyutils-keyring-store = "1.0"
 
 [dev-dependencies]

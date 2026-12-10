@@ -29,5 +29,5 @@ jobs:
       - uses: actions/setup-node@v5
       - run: cargo build --locked
       - run: npm ci
-      - run: npx playwright install --with-deps chromium firefox
+      - run: npx playwright install chromium firefox
       - run: npm run test:browser
