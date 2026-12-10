@@ -22,7 +22,7 @@ pub struct EncryptedSecretFile {
 
 pub fn encrypt(project_root: &Path, plaintext: &mut Vec<u8>) -> Result<EncryptedSecretFile> {
     let credential = credential_name(project_root);
-    let key = master_key(&credential)?;
+    let key = master_key(&credential, true)?;
     let cipher = Aes256Gcm::new_from_slice(key.as_slice())
         .map_err(|_| anyhow::anyhow!("invalid master key length"))?;
     let nonce = Nonce::generate();
@@ -56,7 +56,7 @@ pub fn decrypt(project_root: &Path, bytes: &[u8]) -> Result<Option<Vec<u8>>> {
         bail!("unsupported secret store version {}", encrypted.version);
     }
     let credential = credential_name(project_root);
-    let key = master_key(&credential)?;
+    let key = master_key(&credential, false)?;
     let cipher = Aes256Gcm::new_from_slice(key.as_slice())
         .map_err(|_| anyhow::anyhow!("invalid master key length"))?;
     let nonce_bytes = BASE64.decode(&encrypted.nonce).context("invalid nonce")?;
@@ -78,6 +78,7 @@ pub fn decrypt(project_root: &Path, bytes: &[u8]) -> Result<Option<Vec<u8>>> {
 }
 
 pub fn delete_master_key(project_root: &Path) -> Result<()> {
+    ensure_platform_store()?;
     let entry = keyring::Entry::new(KEYRING_SERVICE, &credential_name(project_root))
         .context("cannot initialize the operating system keyring")?;
     match entry.delete_credential() {
@@ -86,17 +87,42 @@ pub fn delete_master_key(project_root: &Path) -> Result<()> {
     }
 }
 
+#[cfg(target_os = "linux")]
+fn ensure_platform_store() -> Result<()> {
+    static INIT: std::sync::OnceLock<Result<(), String>> = std::sync::OnceLock::new();
+    if std::env::var_os("DBUS_SESSION_BUS_ADDRESS").is_some() {
+        return Ok(());
+    }
+    INIT.get_or_init(|| {
+        let store = linux_keyutils_keyring_store::Store::new()
+            .map_err(|error| format!("cannot initialize the Linux kernel keyring: {error}"))?;
+        keyring_core::set_default_store(store);
+        Ok(())
+    })
+    .clone()
+    .map_err(|error| anyhow::anyhow!(error))
+}
+
+#[cfg(not(target_os = "linux"))]
+fn ensure_platform_store() -> Result<()> {
+    Ok(())
+}
+
 fn credential_name(project_root: &Path) -> String {
     let digest = Sha256::digest(project_root.to_string_lossy().as_bytes());
     format!("project:{}", hex::encode(digest))
 }
 
-fn master_key(credential: &str) -> Result<Zeroizing<Vec<u8>>> {
+fn master_key(credential: &str, create_if_missing: bool) -> Result<Zeroizing<Vec<u8>>> {
+    ensure_platform_store()?;
     let entry = keyring::Entry::new(KEYRING_SERVICE, credential)
         .context("cannot initialize the operating system keyring")?;
     match entry.get_secret() {
         Ok(key) if key.len() == 32 => Ok(Zeroizing::new(key)),
         Ok(_) => bail!("the project master key has an invalid length"),
+        Err(keyring::Error::NoEntry) if !create_if_missing => {
+            bail!("the project master key is unavailable; unlock or restore the OS keyring")
+        }
         Err(keyring::Error::NoEntry) => {
             let key = Key::<Aes256Gcm>::generate();
             let bytes = Zeroizing::new(key.to_vec());

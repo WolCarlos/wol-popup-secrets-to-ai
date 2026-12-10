@@ -2767,6 +2767,8 @@ dependencies = [
  "fs2",
  "hex",
  "keyring",
+ "keyring-core",
+ "linux-keyutils-keyring-store",
  "open",
  "reqwest",
  "rmcp",
