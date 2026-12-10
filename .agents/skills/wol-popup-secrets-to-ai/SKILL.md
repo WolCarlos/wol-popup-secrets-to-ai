@@ -5,7 +5,7 @@ description: Request API keys, tokens, passwords or other project credentials fr
 
 # Request and use project secrets
 
-Use the `wol-popup-secrets-to-ai` executable as the only interface to secret values. Never ask the user to paste credentials into chat and never read `.wol-popup-secrets-to-ai/`.
+Use the `wol-popup-secrets-to-ai` executable as the only interface to secret values. Never ask the user to paste credentials into chat and never read `.wol-popup-secrets-to-ai/` or the project key in the operating-system keyring. The store is encrypted and must remain gitignored.
 
 ## Request secrets
 
@@ -36,7 +36,9 @@ wol-popup-secrets-to-ai run \
   -- program arg1 arg2
 ```
 
-The program receives each secret as an environment variable with the same name. Direct occurrences of stored values are redacted from captured output, but a child process can transform or exfiltrate its environment; never run untrusted code with credentials.
+The program receives each secret as an environment variable with the same name. Direct, base64 and URL-encoded occurrences are redacted, but a child process can transform or exfiltrate its environment; never run untrusted code with credentials.
+
+The executable must already be approved by the user with `wol-popup-secrets-to-ai approve-command --project /absolute/project/root --program PROGRAM`; if it is not approved, show the exact command and ask the user to run it. Never approve a program on the user's behalf.
 
 ## Inspect or remove
 
