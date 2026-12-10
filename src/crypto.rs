@@ -88,9 +88,23 @@ pub fn delete_master_key(project_root: &Path) -> Result<()> {
 }
 
 #[cfg(target_os = "linux")]
+fn secret_service_socket_available() -> bool {
+    let Some(address) = std::env::var_os("DBUS_SESSION_BUS_ADDRESS") else {
+        return false;
+    };
+    address.to_string_lossy().split(',').any(|entry| {
+        if let Some(path) = entry.strip_prefix("unix:path=") {
+            Path::new(path).exists()
+        } else {
+            entry.starts_with("unix:abstract=")
+        }
+    })
+}
+
+#[cfg(target_os = "linux")]
 fn ensure_platform_store() -> Result<()> {
     static INIT: std::sync::OnceLock<Result<(), String>> = std::sync::OnceLock::new();
-    if std::env::var_os("DBUS_SESSION_BUS_ADDRESS").is_some() {
+    if secret_service_socket_available() {
         return Ok(());
     }
     INIT.get_or_init(|| {
@@ -115,6 +129,19 @@ fn credential_name(project_root: &Path) -> String {
 
 fn master_key(credential: &str, create_if_missing: bool) -> Result<Zeroizing<Vec<u8>>> {
     ensure_platform_store()?;
+    #[cfg(target_os = "linux")]
+    {
+        if let Ok(key) = master_key_inner(credential, create_if_missing) {
+            return Ok(key);
+        }
+        let store = linux_keyutils_keyring_store::Store::new()
+            .map_err(|error| anyhow::anyhow!(error.to_string()))?;
+        keyring_core::set_default_store(store);
+    }
+    master_key_inner(credential, create_if_missing)
+}
+
+fn master_key_inner(credential: &str, create_if_missing: bool) -> Result<Zeroizing<Vec<u8>>> {
     let entry = keyring::Entry::new(KEYRING_SERVICE, credential)
         .context("cannot initialize the operating system keyring")?;
     match entry.get_secret() {

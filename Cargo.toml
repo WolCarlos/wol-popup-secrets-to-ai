@@ -1,6 +1,6 @@
 [package]
 name = "wol-popup-secrets-to-ai"
-version = "0.2.0"
+version = "0.2.1"
 edition = "2024"
 rust-version = "1.88"
 description = "Collect project secrets outside the AI context and inject them into child processes"
