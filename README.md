@@ -97,7 +97,7 @@ Releases include:
 
 - native archives and MCPB bundles;
 - `SHA256SUMS`;
-- Cosign signatures and certificates;
+- Cosign `.sigstore.json` bundles with signatures and certificates;
 - build-provenance attestations;
 - SHA-256 sidecars from the build jobs.
 

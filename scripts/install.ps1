@@ -21,9 +21,8 @@ try {
   if ($Expected.ToLowerInvariant() -ne $Actual) { throw "Checksum mismatch" }
 
   if (Get-Command cosign -ErrorAction SilentlyContinue) {
-    Invoke-WebRequest -Uri "$Base/$Archive.sig" -OutFile "$ArchivePath.sig"
-    Invoke-WebRequest -Uri "$Base/$Archive.pem" -OutFile "$ArchivePath.pem"
-    cosign verify-blob --signature "$ArchivePath.sig" --certificate "$ArchivePath.pem" --certificate-identity-regexp "https://github.com/$Repo/" --certificate-oidc-issuer "https://token.actions.githubusercontent.com" $ArchivePath
+    Invoke-WebRequest -Uri "$Base/$Archive.sigstore.json" -OutFile "$ArchivePath.sigstore.json"
+    cosign verify-blob --bundle "$ArchivePath.sigstore.json" --certificate-identity-regexp "https://github.com/$Repo/" --certificate-oidc-issuer "https://token.actions.githubusercontent.com" $ArchivePath
   } else {
     Write-Warning "cosign not found: SHA-256 verified; signature verification skipped"
   }

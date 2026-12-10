@@ -97,7 +97,7 @@ Le release includono:
 
 - archivi nativi e bundle MCPB;
 - `SHA256SUMS`;
-- firme e certificati Cosign;
+- bundle `.sigstore.json` Cosign con firme e certificati;
 - attestazioni di provenienza della build;
 - file SHA-256 aggiuntivi generati dai job di build.
 

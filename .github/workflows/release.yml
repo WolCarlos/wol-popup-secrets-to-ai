@@ -82,7 +82,7 @@ jobs:
           shopt -s globstar nullglob
           artifacts=(dist/**/*.{zip,gz,mcpb} dist/SHA256SUMS)
           for artifact in "${artifacts[@]}"; do
-            cosign sign-blob --yes --output-signature "$artifact.sig" --output-certificate "$artifact.pem" "$artifact"
+            cosign sign-blob --yes --new-bundle-format --bundle "$artifact.sigstore.json" "$artifact"
           done
           tag="${GITHUB_REF_NAME}"
           mapfile -d '' uploads < <(find dist -type f -print0)

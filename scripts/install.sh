@@ -38,11 +38,9 @@ fi
 [ "$EXPECTED" = "$ACTUAL" ] || { echo "Checksum mismatch" >&2; exit 1; }
 
 if command -v cosign >/dev/null 2>&1; then
-  curl -fsSL "$ASSET_BASE/$ARCHIVE.sig" -o "$TMP/$ARCHIVE.sig"
-  curl -fsSL "$ASSET_BASE/$ARCHIVE.pem" -o "$TMP/$ARCHIVE.pem"
+  curl -fsSL "$ASSET_BASE/$ARCHIVE.sigstore.json" -o "$TMP/$ARCHIVE.sigstore.json"
   cosign verify-blob \
-    --signature "$TMP/$ARCHIVE.sig" \
-    --certificate "$TMP/$ARCHIVE.pem" \
+    --bundle "$TMP/$ARCHIVE.sigstore.json" \
     --certificate-identity-regexp "https://github.com/$REPO/" \
     --certificate-oidc-issuer "https://token.actions.githubusercontent.com" \
     "$TMP/$ARCHIVE"
