@@ -1,4 +1,7 @@
 /target/
+/node_modules/
+/test-results/
+/dist/
 /.wol-popup-secrets-to-ai/
 /.env
 /.env.*

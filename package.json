@@ -1,0 +1,16 @@
+{
+  "name": "wol-popup-secrets-to-ai-browser-tests",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test:browser": "node tests/browser/popup.mjs"
+  },
+  "devDependencies": {
+    "@anthropic-ai/mcpb": "^2.1.2",
+    "playwright": "^1.58.2"
+  },
+  "overrides": {
+    "zod": "^4.6.6",
+    "tmp": "^0.2.6"
+  }
+}

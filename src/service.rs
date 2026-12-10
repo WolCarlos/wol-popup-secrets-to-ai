@@ -27,6 +27,7 @@ use crate::{
 struct RequestEntry {
     names: Vec<String>,
     url: String,
+    expose_url: bool,
     status: watch::Sender<RequestStatus>,
 }
 
@@ -97,7 +98,7 @@ impl SecretService {
             request_id: request_id.clone(),
             status: RequestStatus::Pending,
             names: names.clone(),
-            url: Some(popup.url.clone()),
+            url: (!open_browser).then_some(popup.url.clone()),
             timed_out: false,
         };
         self.requests.lock().await.insert(
@@ -105,6 +106,7 @@ impl SecretService {
             RequestEntry {
                 names,
                 url: popup.url.clone(),
+                expose_url: !open_browser,
                 status: popup.status,
             },
         );
@@ -143,6 +145,35 @@ impl SecretService {
         }
     }
 
+    pub async fn status(&self, request_id: &str) -> Result<RequestSnapshot> {
+        let entry = self
+            .requests
+            .lock()
+            .await
+            .get(request_id)
+            .cloned()
+            .with_context(|| format!("unknown request_id {request_id}"))?;
+        let status = *entry.status.borrow();
+        Ok(snapshot(request_id, &entry, status, false))
+    }
+
+    pub async fn cancel(&self, request_id: &str) -> Result<RequestSnapshot> {
+        let entry = self
+            .requests
+            .lock()
+            .await
+            .get(request_id)
+            .cloned()
+            .with_context(|| format!("unknown request_id {request_id}"))?;
+        entry.status.send_replace(RequestStatus::Cancelled);
+        Ok(snapshot(
+            request_id,
+            &entry,
+            RequestStatus::Cancelled,
+            false,
+        ))
+    }
+
     pub async fn list_requests(&self) -> Vec<RequestSnapshot> {
         self.requests
             .lock()
@@ -165,6 +196,11 @@ impl SecretService {
         }
         if program.trim().is_empty() {
             bail!("program cannot be empty");
+        }
+        if !self.store.is_program_allowed(&program)? {
+            bail!(
+                "program {program:?} is not approved; ask the user to run `wol-popup-secrets-to-ai approve-command --project <PROJECT> --program {program}`"
+            );
         }
         for name in &names {
             validate_name(name)?;
@@ -221,7 +257,7 @@ fn snapshot(
         request_id: request_id.to_owned(),
         status,
         names: entry.names.clone(),
-        url: Some(entry.url.clone()),
+        url: (entry.expose_url && status == RequestStatus::Pending).then(|| entry.url.clone()),
         timed_out,
     }
 }
@@ -233,6 +269,14 @@ fn redact_bytes(bytes: &[u8], secrets: &BTreeMap<String, String>) -> String {
     for value in values {
         if !value.is_empty() {
             output = output.replace(value, "[REDACTED]");
+            let encoded = base64::Engine::encode(
+                &base64::engine::general_purpose::STANDARD,
+                value.as_bytes(),
+            );
+            output = output.replace(&encoded, "[REDACTED]");
+            let url_encoded =
+                url::form_urlencoded::byte_serialize(value.as_bytes()).collect::<String>();
+            output = output.replace(&url_encoded, "[REDACTED]");
         }
     }
     output
@@ -274,6 +318,10 @@ mod tests {
             .store
             .save_many(BTreeMap::from([("TOKEN".into(), "private-value".into())]))
             .unwrap();
+        #[cfg(windows)]
+        service.store.approve_program("cmd").unwrap();
+        #[cfg(not(windows))]
+        service.store.approve_program("sh").unwrap();
 
         #[cfg(windows)]
         let result = service

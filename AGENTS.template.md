@@ -1,4 +1,7 @@
+<!-- wol-popup-secrets-to-ai:start -->
 ## Project secrets with wol-popup-secrets-to-ai
+
+Repository: https://github.com/WolCarlos/wol-popup-secrets-to-ai
 
 Use `wol-popup-secrets-to-ai` whenever a task requires API keys, tokens, passwords, or other credentials. Never ask the user to paste secret values into chat, tool arguments, source code, logs, commits, or documentation.
 
@@ -10,7 +13,8 @@ Use `wol-popup-secrets-to-ai` whenever a task requires API keys, tokens, passwor
 - Include only non-sensitive text in popup reasons and descriptions.
 - Inject credentials only into trusted commands that require them. Output redaction reduces accidental disclosure but does not make untrusted code safe.
 - Use the absolute path of the user's target project, not the tool repository, as the project root.
-- Select the popup language from the conversation: `it`, `en`, or `es`.
+- Select the popup language from the conversation: `it`, `en`, `es`, or `auto` for browser detection.
+- The store is encrypted with a project key in the operating-system keyring; do not attempt to access that key.
 
 ### Preferred MCP flow
 
@@ -50,4 +54,7 @@ wol-popup-secrets-to-ai run \
   -- <PROGRAM> <ARG_1> <ARG_2>
 ```
 
-If the executable or MCP tools are unavailable, follow the repository README installation and setup instructions. Do not work around a missing installation by asking the user for credentials in chat.
+If the executable or MCP tools are unavailable, follow https://github.com/WolCarlos/wol-popup-secrets-to-ai for installation and setup instructions. Do not work around a missing installation by asking the user for credentials in chat.
+
+Before `run` or `run_with_secrets`, ensure the executable has been explicitly approved by the user with `wol-popup-secrets-to-ai approve-command --project <ABSOLUTE_PROJECT_ROOT> --program <PROGRAM>`. Never approve a program on the user's behalf.
+<!-- wol-popup-secrets-to-ai:end -->

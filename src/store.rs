@@ -1,5 +1,5 @@
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, BTreeSet},
     fs::{self, File, OpenOptions},
     io::Write,
     path::{Path, PathBuf},
@@ -11,11 +11,21 @@ use serde::{Deserialize, Serialize};
 use tempfile::NamedTempFile;
 use zeroize::Zeroize;
 
-use crate::model::{validate_name, validate_secret_value};
+use crate::{
+    crypto,
+    model::{validate_name, validate_secret_value},
+};
 
 pub const STORAGE_DIRECTORY: &str = ".wol-popup-secrets-to-ai";
 const SECRETS_FILE: &str = "secrets.json";
 const LOCK_FILE: &str = ".lock";
+const CONFIG_FILE: &str = "config.json";
+
+#[derive(Debug, Default, Deserialize, Serialize)]
+struct StoreConfig {
+    #[serde(default)]
+    allowed_programs: BTreeSet<String>,
+}
 
 #[derive(Default, Deserialize, Serialize)]
 struct SecretFile {
@@ -152,6 +162,67 @@ impl SecretStore {
         Ok(self.load_unlocked()?.secrets.clone())
     }
 
+    pub fn allowed_programs(&self) -> Result<Vec<String>> {
+        self.init()?;
+        let _guard = StorageLock::shared(&self.storage_dir())?;
+        Ok(self
+            .load_config_unlocked()?
+            .allowed_programs
+            .into_iter()
+            .collect())
+    }
+
+    pub fn approve_program(&self, program: &str) -> Result<()> {
+        let program = normalize_program(program)?;
+        self.init()?;
+        let _guard = StorageLock::exclusive(&self.storage_dir())?;
+        let mut config = self.load_config_unlocked()?;
+        config.allowed_programs.insert(program);
+        self.write_config_unlocked(&config)
+    }
+
+    pub fn is_program_allowed(&self, program: &str) -> Result<bool> {
+        let program = normalize_program(program)?;
+        self.init()?;
+        let _guard = StorageLock::shared(&self.storage_dir())?;
+        Ok(self
+            .load_config_unlocked()?
+            .allowed_programs
+            .contains(&program))
+    }
+
+    pub fn is_encrypted(&self) -> Result<bool> {
+        let path = self.secrets_path();
+        match fs::read(&path) {
+            Ok(bytes) => {
+                let value: serde_json::Value = serde_json::from_slice(&bytes)?;
+                Ok(value.get("ciphertext").is_some())
+            }
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(true),
+            Err(error) => Err(error.into()),
+        }
+    }
+
+    fn load_config_unlocked(&self) -> Result<StoreConfig> {
+        match fs::read(self.storage_dir().join(CONFIG_FILE)) {
+            Ok(bytes) => Ok(serde_json::from_slice(&bytes)?),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                Ok(StoreConfig::default())
+            }
+            Err(error) => Err(error.into()),
+        }
+    }
+
+    fn write_config_unlocked(&self, config: &StoreConfig) -> Result<()> {
+        let mut temporary = NamedTempFile::new_in(self.storage_dir())?;
+        serde_json::to_writer(temporary.as_file_mut(), config)?;
+        temporary.as_file_mut().flush()?;
+        temporary
+            .persist(self.storage_dir().join(CONFIG_FILE))
+            .map_err(|error| error.error)?;
+        Ok(())
+    }
+
     fn secrets_path(&self) -> PathBuf {
         self.storage_dir().join(SECRETS_FILE)
     }
@@ -159,8 +230,19 @@ impl SecretStore {
     fn load_unlocked(&self) -> Result<SecretFile> {
         let path = self.secrets_path();
         match fs::read(&path) {
-            Ok(bytes) => serde_json::from_slice(&bytes)
-                .with_context(|| format!("cannot decode secret store {}", path.display())),
+            Ok(mut bytes) => {
+                let plaintext = crypto::decrypt(&self.project_root, &bytes)?;
+                let file = if let Some(mut plaintext) = plaintext {
+                    let file = serde_json::from_slice(&plaintext)
+                        .context("cannot decode decrypted secrets")?;
+                    plaintext.zeroize();
+                    file
+                } else {
+                    serde_json::from_slice(&bytes).context("cannot decode legacy secrets")?
+                };
+                bytes.zeroize();
+                Ok(file)
+            }
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(SecretFile::default()),
             Err(error) => Err(error).with_context(|| format!("cannot read {}", path.display())),
         }
@@ -168,9 +250,11 @@ impl SecretStore {
 
     fn write_unlocked(&self, file: &SecretFile) -> Result<()> {
         let directory = self.storage_dir();
+        let mut plaintext = serde_json::to_vec(file)?;
+        let encrypted = crypto::encrypt(&self.project_root, &mut plaintext)?;
         let mut temporary = NamedTempFile::new_in(&directory)?;
         set_private_file_permissions(temporary.as_file())?;
-        serde_json::to_writer(temporary.as_file_mut(), file)?;
+        serde_json::to_writer(temporary.as_file_mut(), &encrypted)?;
         temporary.as_file_mut().flush()?;
         temporary.as_file().sync_all()?;
         let destination = self.secrets_path();
@@ -181,6 +265,19 @@ impl SecretStore {
         set_private_file_permissions(&File::open(destination)?)?;
         Ok(())
     }
+}
+
+fn normalize_program(program: &str) -> Result<String> {
+    let program = program.trim();
+    if program.is_empty()
+        || program.len() > 128
+        || program.contains('/')
+        || program.contains('\\')
+        || program.contains("..")
+    {
+        bail!("program must be a bare executable name without a path");
+    }
+    Ok(program.to_ascii_lowercase())
 }
 
 struct StorageLock {
@@ -237,7 +334,25 @@ fn set_private_directory_permissions(directory: &Path) -> Result<()> {
     Ok(())
 }
 
-#[cfg(not(unix))]
+#[cfg(windows)]
+fn set_private_directory_permissions(directory: &Path) -> Result<()> {
+    let username = std::env::var("USERNAME").context("cannot determine the Windows user")?;
+    let domain = std::env::var("USERDOMAIN").unwrap_or_else(|_| ".".into());
+    let grant = format!(r"{domain}\{username}:(OI)(CI)F");
+    let status = std::process::Command::new("icacls")
+        .arg(directory)
+        .arg("/inheritance:r")
+        .arg("/grant:r")
+        .arg(grant)
+        .output()
+        .context("cannot apply Windows ACLs to the private directory")?;
+    if !status.status.success() {
+        bail!("Windows refused the private directory ACLs");
+    }
+    Ok(())
+}
+
+#[cfg(all(not(unix), not(windows)))]
 fn set_private_directory_permissions(_directory: &Path) -> Result<()> {
     Ok(())
 }
@@ -258,6 +373,28 @@ mod tests {
                 .unwrap()
                 .contains("/.wol-popup-secrets-to-ai/")
         );
+    }
+
+    #[test]
+    fn files_contain_only_ciphertext_and_legacy_files_migrate() {
+        let temporary = tempfile::tempdir().unwrap();
+        let store = SecretStore::new(temporary.path()).unwrap();
+        store.init().unwrap();
+        let path = store.storage_dir().join(SECRETS_FILE);
+        fs::write(&path, r#"{"secrets":{"TOKEN":"legacy-fake"}}"#).unwrap();
+        assert!(!store.is_encrypted().unwrap());
+        store
+            .save_many(BTreeMap::from([("NEW_TOKEN".into(), "new-fake".into())]))
+            .unwrap();
+        let stored = fs::read_to_string(path).unwrap();
+        assert!(stored.contains("ciphertext"));
+        assert!(!stored.contains("legacy-fake"));
+        assert!(!stored.contains("new-fake"));
+        assert_eq!(
+            store.values_for(&["TOKEN".into()]).unwrap()["TOKEN"],
+            "legacy-fake"
+        );
+        assert!(store.is_encrypted().unwrap());
     }
 
     #[test]

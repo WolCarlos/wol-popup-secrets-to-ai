@@ -1,0 +1,44 @@
+{
+  "$schema": "https://raw.githubusercontent.com/anthropics/mcpb/main/schemas/mcpb-manifest-v0.4.schema.json",
+  "manifest_version": "0.4",
+  "name": "wol-popup-secrets-to-ai",
+  "display_name": "WOL Popup Secrets to AI",
+  "version": "__VERSION__",
+  "description": "Collect project secrets outside the AI context and inject them into approved commands.",
+  "author": {
+    "name": "WolCarlos"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/WolCarlos/wol-popup-secrets-to-ai.git"
+  },
+  "documentation": "https://github.com/WolCarlos/wol-popup-secrets-to-ai/blob/main/README.md",
+  "license": "MIT",
+  "server": {
+    "type": "binary",
+    "entry_point": "server/__BINARY__",
+    "mcp_config": {
+      "command": "${__dirname}/server/__BINARY__",
+      "args": ["--language", "${user_config.language}", "mcp", "--project", "${user_config.projectRoot}"]
+    }
+  },
+  "user_config": {
+    "projectRoot": {
+      "type": "directory",
+      "title": "Project root",
+      "description": "Project whose local encrypted secret store will be used.",
+      "required": true
+    },
+    "language": {
+      "type": "string",
+      "title": "Popup language",
+      "description": "auto, it, en or es",
+      "default": "auto",
+      "required": false
+    }
+  },
+  "compatibility": {
+    "claude_desktop": ">=1.0.0",
+    "platforms": ["__PLATFORM__"]
+  }
+}

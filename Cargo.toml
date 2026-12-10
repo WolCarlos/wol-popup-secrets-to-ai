@@ -1,6 +1,6 @@
 [package]
 name = "wol-popup-secrets-to-ai"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 rust-version = "1.88"
 description = "Collect project secrets outside the AI context and inject them into child processes"
@@ -10,12 +10,17 @@ keywords = ["mcp", "secrets", "ai", "developer-tools"]
 categories = ["development-tools", "command-line-utilities"]
 
 [dependencies]
+aes-gcm = "0.11"
 anyhow = "1"
+base64 = "0.22"
+hex = "0.4"
+keyring = { version = "4.2", default-features = false, features = ["v1", "windows-native-keyring-store", "apple-native-keyring-store", "linux-keyutils-keyring-store"] }
+sha2 = "0.10"
 axum = { version = "0.8", default-features = false, features = ["form", "http1", "tokio"] }
 clap = { version = "4", features = ["derive"] }
 fs2 = "0.4"
 open = "5"
-rmcp = { version = "3.13", features = ["schemars", "transport-io"] }
+rmcp = { version = "3.13", features = ["client", "elicitation", "schemars", "transport-io"] }
 schemars = "1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

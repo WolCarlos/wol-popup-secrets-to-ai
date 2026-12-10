@@ -129,6 +129,24 @@ async fn full_stdio_mcp_flow_never_returns_the_secret() {
     assert_eq!(tool_json(&listed)["names"][0], "TEST_TOKEN");
 
     #[cfg(windows)]
+    let approval = Command::new(env!("CARGO_BIN_EXE_wol-popup-secrets-to-ai"))
+        .args(["approve-command", "--project"])
+        .arg(temporary.path())
+        .args(["--program", "cmd"])
+        .output()
+        .await
+        .unwrap();
+    #[cfg(not(windows))]
+    let approval = Command::new(env!("CARGO_BIN_EXE_wol-popup-secrets-to-ai"))
+        .args(["approve-command", "--project"])
+        .arg(temporary.path())
+        .args(["--program", "sh"])
+        .output()
+        .await
+        .unwrap();
+    assert!(approval.status.success());
+
+    #[cfg(windows)]
     let (program, args) = ("cmd", json!(["/c", "echo %TEST_TOKEN%"]));
     #[cfg(not(windows))]
     let (program, args) = ("sh", json!(["-c", "printf %s \"$TEST_TOKEN\""]));

@@ -2,126 +2,151 @@
 
 **English** | [Italiano](README.it.md)
 
-A local Rust CLI, coding-agent skill and optional MCP server that lets an AI agent **request project secrets without receiving their values**. The user enters credentials in a loopback browser popup; the agent receives only names and request metadata, and can inject the stored values into trusted commands as environment variables.
+A local Rust CLI, coding-agent skill and optional MCP server that lets an AI agent **request project secrets without receiving their values**. The user enters credentials in a loopback browser popup; the agent receives only names and request metadata. Approved commands receive secrets as environment variables.
 
-## AI-agent quickstart: start here
+Version 0.2 includes native MCP `2026-07-28` URL elicitation, encrypted storage, lifecycle commands, native installers, MCPB bundles, real-browser tests and signed releases.
 
-An AI coding agent given only this repository's URL has everything needed to install and configure the tool. Replace `<TARGET_PROJECT>` with the absolute path of the user's project. Do not use the tool repository as the target project.
+## AI-agent quickstart
 
-### 1. Install the CLI
+An agent given only this repository URL can install and configure everything. Replace `<TARGET_PROJECT>` with the absolute path of the **user's project**, not this tool repository.
 
-Prerequisites: Git and Rust 1.88 or newer. Install Rust from https://rustup.rs/ if needed, then restart the terminal.
+### 1. Install without Rust
 
-Clone and install from the repository:
-
-```sh
-git clone https://github.com/WolCarlos/wol-popup-secrets-to-ai wol-popup-secrets-to-ai
-cd wol-popup-secrets-to-ai
-cargo install --path . --locked
-```
-
-Alternatively, install the executable directly from Git without cloning:
+Linux/macOS:
 
 ```sh
-cargo install --git https://github.com/WolCarlos/wol-popup-secrets-to-ai --locked
+curl -fsSL https://raw.githubusercontent.com/WolCarlos/wol-popup-secrets-to-ai/main/scripts/install.sh | sh
 ```
 
-Verify the installation:
+Windows PowerShell:
+
+```powershell
+irm https://raw.githubusercontent.com/WolCarlos/wol-popup-secrets-to-ai/main/scripts/install.ps1 | iex
+```
+
+Installers download the matching native binary, verify SHA-256 before extraction and verify the Cosign signature when `cosign` is installed. They do not require Node, Python or Rust.
+
+Verify:
 
 ```sh
 wol-popup-secrets-to-ai --version
 ```
 
-If the command is not found, add Cargo's bin directory to `PATH`: `$HOME/.cargo/bin` on Linux/macOS or `%USERPROFILE%\.cargo\bin` on Windows. Restart the harness after changing `PATH`.
+If the command is not found, restart the terminal or add the installer-reported directory to `PATH`.
 
-### 2. Initialize the target project
-
-```sh
-wol-popup-secrets-to-ai init --project <TARGET_PROJECT>
-```
-
-This creates `.wol-popup-secrets-to-ai/` and adds `/.wol-popup-secrets-to-ai/` to the target project's `.gitignore`. A second ignore file inside the directory provides defense in depth.
-
-Verify the exclusion before storing real credentials:
+### 2. Configure the target project
 
 ```sh
-cd <TARGET_PROJECT>
-git check-ignore .wol-popup-secrets-to-ai/secrets.json
+wol-popup-secrets-to-ai --language auto setup \
+  --project <TARGET_PROJECT> \
+  --with-skill \
+  --with-mcp
 ```
 
-The command must print the ignored path. Do not continue if it does not.
+`setup` performs an idempotent configuration:
 
-### 3. Give the agent exact operating instructions
+- creates `.wol-popup-secrets-to-ai/` and its Git exclusions;
+- inserts a marker-delimited instruction block in `AGENTS.md`, preserving other instructions;
+- installs the project skill when `--with-skill` is present;
+- writes `.mcp.json` when `--with-mcp` is present, preserving other MCP servers and creating timestamped backups;
+- embeds the current executable path and selected language.
 
-Append the complete contents of [`AGENTS.template.md`](AGENTS.template.md) to the target project's `AGENTS.md`. If the file does not exist, copy the template as `AGENTS.md`. **Do not overwrite existing project instructions.**
+Use `--with-mcp path/to/config.json` for a different MCP file. The flag defaults to `.mcp.json` in the target project. Adapt that file to the harness if it uses a different location, then restart the harness.
 
-These instructions tell the agent when to request credentials, how to resume a request and how to run commands without reading secret values.
-
-### 4. Install the skill, if supported
-
-The repository includes a thin skill at `.agents/skills/wol-popup-secrets-to-ai/SKILL.md`. Copy the whole `wol-popup-secrets-to-ai` folder into the target project's `.agents/skills/` directory or the harness's documented skills directory.
-
-The skill uses the blocking CLI and does not require MCP. If the harness does not support skills, the `AGENTS.md` instructions plus the CLI are sufficient.
-
-### 5. Optionally configure MCP
-
-MCP adds standard tool discovery, asynchronous requests, status recovery and completion notifications. It is optional.
-
-Run one server per target project using this generic stdio configuration:
-
-```json
-{
-  "mcpServers": {
-    "wol-popup-secrets": {
-      "command": "wol-popup-secrets-to-ai",
-      "args": ["--language", "it", "mcp", "--project", "<TARGET_PROJECT>"]
-    }
-  }
-}
-```
-
-Adapt the top-level shape to the harness's MCP configuration documentation, then restart or reconnect the harness. On Windows, use the full executable path if needed and escape backslashes in JSON, for example `C:\\Users\\me\\.cargo\\bin\\wol-popup-secrets-to-ai.exe`.
-
-The server must run on the same machine as the user's browser. It is a local development tool, not a remote multi-user secret service.
-
-### 6. Verify the setup
-
-List stored names without exposing values:
+### 3. Verify installation
 
 ```sh
-wol-popup-secrets-to-ai list --project <TARGET_PROJECT>
+wol-popup-secrets-to-ai doctor --project <TARGET_PROJECT> --mcp-config <TARGET_PROJECT>/.mcp.json
+git -C <TARGET_PROJECT> check-ignore .wol-popup-secrets-to-ai/secrets.json
 ```
 
-Request fake credentials for an end-to-end test:
+`doctor` checks the project, keyring decryption, encrypted format, Git rules, `AGENTS.md`, skill, approved programs and optional MCP configuration. `git check-ignore` must print the ignored path.
+
+### 4. Test with fake credentials
 
 ```sh
-wol-popup-secrets-to-ai --language it request \
+wol-popup-secrets-to-ai --language auto request \
   --project <TARGET_PROJECT> \
   --name DEMO_API_KEY \
-  --reason "Local setup test; enter a fake value"
+  --reason "SOLO TEST: enter a fake value"
 ```
 
-The browser must open a local form. After submission, the command must return `status: "ready"` and the name `DEMO_API_KEY`, never the entered value. Remove the test value afterwards:
+The browser must show the local popup. After submission, the CLI returns `status: "ready"` and the name only. Remove the fake value:
 
 ```sh
 wol-popup-secrets-to-ai remove --project <TARGET_PROJECT> --name DEMO_API_KEY
 ```
 
-## Daily use
+## Installation alternatives
 
-### CLI
+### Cargo
 
-Request one or more secrets and wait:
+Rust 1.88+ is required only for source builds:
 
 ```sh
-wol-popup-secrets-to-ai --language it request \
+cargo install --git https://github.com/WolCarlos/wol-popup-secrets-to-ai --locked
+```
+
+### MCPB
+
+Each release includes platform-specific `.mcpb` bundles for Windows, macOS and Linux. Install the matching bundle in a compatible desktop host and select the target project root. MCPB uses the same native binary and stdio tools; it provides no sandbox, so path validation and command approval remain mandatory.
+
+### Release integrity
+
+Releases include:
+
+- native archives and MCPB bundles;
+- `SHA256SUMS`;
+- Cosign signatures and certificates;
+- build-provenance attestations;
+- SHA-256 sidecars from the build jobs.
+
+Verify Cosign assets with the identity `https://github.com/WolCarlos/wol-popup-secrets-to-ai/` and OIDC issuer `https://token.actions.githubusercontent.com`.
+
+## Daily CLI use
+
+### Request secrets
+
+Required fields:
+
+```sh
+wol-popup-secrets-to-ai --language auto request \
   --project <TARGET_PROJECT> \
   --name OPENAI_API_KEY \
   --name ORGANIZATION_ID \
-  --reason "Run the provider integration tests"
+  --reason "Run provider integration tests"
 ```
 
-Run a trusted command with injected environment variables:
+Optional and multiline fields:
+
+```sh
+wol-popup-secrets-to-ai request \
+  --project <TARGET_PROJECT> \
+  --name REQUIRED_TOKEN \
+  --optional-name OPTIONAL_TOKEN \
+  --multiline-name PRIVATE_CERT \
+  --reason "Add provider credentials"
+```
+
+MCP fields also accept `required: false` and `multiline: true`.
+
+The popup supports Italian, English and Spanish. `--language auto` follows the browser's `Accept-Language`; `it`, `en` and `es` force a language. Values can be revealed with the local Show/Hide control. Multiline fields support certificates and PEM keys.
+
+### Import a local `.env`
+
+Use the popup's **Import .env** field. The local server reads the file directly; the agent never receives its path contents or values. Files must be at most 1 MiB and contain at most 32 valid entries. Imports replace existing values only after explicit confirmation.
+
+### Approve and run commands
+
+No executable is approved by default. The user must explicitly run:
+
+```sh
+wol-popup-secrets-to-ai approve-command \
+  --project <TARGET_PROJECT> \
+  --program cargo
+```
+
+Then execute only that trusted program:
 
 ```sh
 wol-popup-secrets-to-ai run \
@@ -130,92 +155,90 @@ wol-popup-secrets-to-ai run \
   -- cargo test --test provider_integration
 ```
 
-The executable receives `OPENAI_API_KEY` in its environment. Direct occurrences of stored values are redacted from captured stdout and stderr.
+Programs must be bare executable names without paths. Direct, base64 and URL-encoded occurrences are redacted from captured output. A child process can still transform or exfiltrate its environment: redaction is not a boundary against malicious code.
 
-### MCP tools
+### List, remove and update
+
+```sh
+wol-popup-secrets-to-ai list --project <TARGET_PROJECT>
+wol-popup-secrets-to-ai remove --project <TARGET_PROJECT> --name OPENAI_API_KEY
+wol-popup-secrets-to-ai update --project <TARGET_PROJECT> --with-skill --with-mcp
+wol-popup-secrets-to-ai uninstall --project <TARGET_PROJECT> --mcp-config <TARGET_PROJECT>/.mcp.json
+```
+
+`update` refreshes managed instructions, skill and MCP settings. Rerun the platform installer to upgrade the binary. `uninstall` preserves stored secrets unless `--delete-secrets` is explicitly supplied and prints the binary removal command.
+
+## MCP 2026-07-28 and compatibility
+
+Tools:
 
 | Tool | Purpose |
 | --- | --- |
-| `request_secrets` | Collect one or more values through the local popup |
+| `request_secrets` | Native URL elicitation or compatible popup request |
 | `wait_for_secrets` | Wait for or inspect a request without reading values |
-| `list_secret_requests` | List request metadata and statuses |
+| `list_secret_requests` | List request IDs, statuses and names |
 | `list_secrets` | List stored names only |
-| `run_with_secrets` | Inject selected names into a trusted executable's environment |
+| `run_with_secrets` | Run an approved executable with selected secrets |
 
-Blocking request example:
+Tools provide output schemas and `structuredContent`.
+
+With a client that negotiates `2026-07-28` and declares URL elicitation, `request_secrets` returns an `InputRequiredResult` containing only a loopback URL and an opaque random request ID. The client gathers consent and retries; secret values never pass through MCP. Synchronous calls wait on retry; asynchronous calls return current status and use `wait_for_secrets` later.
+
+Legacy clients use the compatibility popup. Their optional `notifications/message` events are `secrets_ready`, `secrets_cancelled` and `secrets_failed`. Notification forwarding is harness-specific, so the portable resume mechanism remains `wait_for_secrets`.
+
+Example arguments:
 
 ```json
 {
   "fields": [
-    {"name": "OPENAI_API_KEY", "description": "Used by the integration tests"},
-    {"name": "ORGANIZATION_ID", "description": "Provider organization"}
+    {"name": "OPENAI_API_KEY", "description": "Provider tests", "required": true},
+    {"name": "PRIVATE_CERT", "description": "Optional PEM", "required": false, "multiline": true}
   ],
-  "reason": "Run the provider integration tests",
-  "wait": true,
+  "reason": "Run provider integration tests",
+  "wait": false,
   "timeout_seconds": 600,
-  "language": "it"
+  "language": "auto"
 }
 ```
 
-All requested values are required on first use. For an existing secret, a blank field preserves the current value.
+## Storage and security
 
-For asynchronous collection, set `wait: false`, retain the returned `request_id` and continue other work. Completion emits an MCP `notifications/message` event with `event: "secrets_ready"`; cancellation and failure emit `secrets_cancelled` and `secrets_failed`.
+- The project file is `.wol-popup-secrets-to-ai/secrets.json` and contains only AES-256-GCM ciphertext and a unique nonce.
+- A random per-project master key is created in the operating-system keyring. Windows uses Credential Manager, macOS uses Keychain and Linux uses Secret Service or the kernel keyring, depending on the host.
+- The project path is bound into the authenticated encryption data, preventing file substitution across projects.
+- Legacy plaintext files are read for compatibility and migrated on the next successful write.
+- Storage writes are atomic and inter-process locked. Unix uses `0700` for the directory and `0600` for files; Windows applies a user-only ACL.
+- There is intentionally no `get_secret` command or tool and no keyring-reading command.
+- Popup URLs are random, bound to `127.0.0.1`, protected by Host/origin and Fetch Metadata checks, no-store headers and a restrictive CSP. Automatically opened URLs are not returned to the agent.
+- Existing values require explicit overwrite confirmation. Requests expire after 15 minutes and display a readable `410 Gone` page.
+- Popup URLs stop working when their process exits; open a fresh request instead of reusing an old tab.
 
-MCP notification handling is client-specific: a server cannot force every harness to enqueue a model prompt. The portable resume mechanism is `wait_for_secrets` with the `request_id`. `list_secret_requests` recovers pending request IDs and statuses.
-
-Run command example:
-
-```json
-{
-  "names": ["OPENAI_API_KEY"],
-  "program": "cargo",
-  "args": ["test", "--test", "provider_integration"],
-  "cwd": "crates/provider",
-  "timeout_seconds": 600
-}
-```
-
-`run_with_secrets` invokes an executable directly, not a shell command string. Its working directory is the target project root or a verified subdirectory.
-
-## Languages
-
-The popup supports Italian (`it`), English (`en`) and Spanish (`es`). Set the CLI or MCP server default with `--language`, or override it per MCP request with the `language` field. The skill and `AGENTS.md` template select the language from the conversation.
-
-## Security guarantees and limits
-
-- Secret values are submitted directly to a server bound to `127.0.0.1`; they never appear in CLI or MCP results.
-- There is intentionally no `get_secret` command or tool.
-- Values are stored in `.wol-popup-secrets-to-ai/secrets.json` inside the target project.
-- Writes are atomic and protected by an inter-process lock. Files use mode `0600` and the directory uses `0700` on Unix. On Windows, normal project-directory ACLs apply.
-- The popup validates `Host`, handles browser origin variations, rejects cross-site requests, uses a random unguessable URL, disables caching and sends a restrictive Content Security Policy.
-- Closing the MCP server discards pending popups, not saved secrets.
-- A wait timeout does not cancel the popup; use its Cancel button.
-- At most 32 fields and 64 KiB per value are accepted.
-
-**The store is plaintext at rest.** Git exclusion is not encryption. Protect the project directory and do not synchronize it to untrusted locations.
-
-**A child process can always reveal, transform or exfiltrate its own environment.** Run only trusted commands. Output redaction prevents accidental direct disclosure; it is not a security boundary against malicious code.
-
-Never put credentials in popup reasons, descriptions, command arguments, source code, logs, commits or documentation.
+The encrypted file is still sensitive and must remain gitignored. A user or process with access to both the keyring and ciphertext can decrypt secrets. Approve only trusted commands and protect the user account.
 
 ## Troubleshooting
 
-- **Browser does not open:** open the returned loopback URL manually. It contains a request capability token, not a secret value.
-- **Request timed out:** the popup remains pending. Complete it and call `wait_for_secrets` again through MCP, or start a new CLI request after the previous one ends.
-- **MCP tools are missing:** verify the executable path, restart the harness and inspect its MCP logs. The CLI workflow remains available.
-- **Secrets might be tracked:** stop and run the `git check-ignore` command from the setup section. Do not commit the storage directory.
-- **Remote browser or headless environment:** use a local port-forward only if you understand the exposure. The intended setup runs the tool and browser on the same workstation.
+- **Command not found:** restart the terminal and verify the installer directory is in `PATH`.
+- **Popup does not open:** use the returned loopback URL only in an explicitly non-opening request; do not reuse expired tabs.
+- **Program not approved:** ask the user to run `approve-command`; never approve on their behalf.
+- **Keyring unavailable:** install/unlock the host secret service or use a supported desktop session. Do not bypass it with plaintext files.
+- **Legacy plaintext detected:** save or import a value to migrate, then run `doctor`.
+- **MCP tools missing:** verify the executable path and protocol support, then restart the harness. CLI remains available.
+- **Secrets may be tracked:** stop and run the `git check-ignore` verification before doing anything else.
 
-## Development
+## Development and verification
 
 ```sh
 cargo fmt --all -- --check
 cargo clippy --all-targets -- -D warnings
 cargo test --all-targets
 cargo doc --no-deps
+npm ci
+npm audit --audit-level=high
+npx playwright install chromium firefox
+npm run test:browser
 ```
 
-CI runs formatting, Clippy and tests on Linux, Windows and macOS.
+Rust tests cover legacy and native MCP flows, encryption, setup lifecycle and popup behavior. Playwright exercises real Chromium and Firefox, including multiline input, reveal controls, `.env` import and overwrite confirmation. Release workflows build four native targets, validate every MCPB manifest and sign artifacts.
 
 ## License
 

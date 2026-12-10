@@ -17,6 +17,7 @@ const MAX_SECRET_BYTES: usize = 65_536;
 #[serde(rename_all = "lowercase")]
 pub enum Language {
     #[default]
+    Auto,
     En,
     It,
     Es,
@@ -25,9 +26,25 @@ pub enum Language {
 impl Language {
     pub fn as_str(self) -> &'static str {
         match self {
+            Self::Auto => "auto",
             Self::En => "en",
             Self::It => "it",
             Self::Es => "es",
+        }
+    }
+
+    pub fn resolve(self, accept_language: Option<&str>) -> Self {
+        if self != Self::Auto {
+            return self;
+        }
+        let language = accept_language.unwrap_or_default().to_ascii_lowercase();
+        if language.starts_with("it") || language.contains(",it") || language.contains(";it") {
+            Self::It
+        } else if language.starts_with("es") || language.contains(",es") || language.contains(";es")
+        {
+            Self::Es
+        } else {
+            Self::En
         }
     }
 }
@@ -38,6 +55,10 @@ pub struct SecretField {
     pub name: String,
     /// Non-sensitive explanation shown to the user in the local popup.
     pub description: Option<String>,
+    /// Whether a value is required for new secrets. Defaults to true.
+    pub required: Option<bool>,
+    /// Render a multiline field for certificates and keys. Defaults to false.
+    pub multiline: Option<bool>,
 }
 
 impl SecretField {
@@ -45,7 +66,17 @@ impl SecretField {
         Self {
             name: name.into(),
             description,
+            required: None,
+            multiline: None,
         }
+    }
+
+    pub fn is_required(&self) -> bool {
+        self.required.unwrap_or(true)
+    }
+
+    pub fn is_multiline(&self) -> bool {
+        self.multiline.unwrap_or(false)
     }
 }
 
@@ -55,6 +86,7 @@ pub enum RequestStatus {
     Pending,
     Ready,
     Cancelled,
+    Expired,
     Failed,
     TimedOut,
 }
