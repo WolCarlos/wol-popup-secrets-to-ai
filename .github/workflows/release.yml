@@ -21,10 +21,10 @@ jobs:
           - os: windows-latest
             target: x86_64-pc-windows-msvc
             platform: win32
-          - os: macos-13
+          - os: macos-15-intel
             target: x86_64-apple-darwin
             platform: darwin
-          - os: macos-14
+          - os: macos-15
             target: aarch64-apple-darwin
             platform: darwin
     runs-on: ${{ matrix.os }}
@@ -34,6 +34,8 @@ jobs:
         with:
           target: ${{ matrix.target }}
       - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
       - uses: actions/setup-node@v5
       - run: npm ci
       - run: cargo build --release --locked --target ${{ matrix.target }}
